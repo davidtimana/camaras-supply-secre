@@ -10,6 +10,6 @@ wheels/
 .venv
 
 # Secretos y salidas locales
-.env
+.env*
 alertas/
 modelos/*.pt

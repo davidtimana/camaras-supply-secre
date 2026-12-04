@@ -17,6 +17,8 @@ CAJA_DE_PIE, CAJA_ACOSTADO = (60, 50, 140, 400), (40, 270, 300, 340)
 
 assert postura(DE_PIE, CAJA_DE_PIE) == 'de_pie'
 assert postura(ACOSTADO, CAJA_ACOSTADO) == 'suelo'
+# Caso real (cámara de prueba en casa): acostada con la cabeza hacia la cámara (torso de 14 px en caja de 185 px)
+assert postura(persona((406, 232), (419, 228)), (280, 170, 472, 355)) == 'suelo'
 assert postura([(0, 0, 0.0)] * 17, CAJA_ACOSTADO) == 'suelo'      # sin keypoints: por forma
 assert postura([(0, 0, 0.0)] * 17, (0, 0, 100, 100)) is None
 

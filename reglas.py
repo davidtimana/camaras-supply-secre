@@ -9,6 +9,7 @@ ANG_SUELO = 60         # grados del torso respecto a la vertical para considerar
 ANG_DE_PIE = 30
 ASPECTO_SUELO = 1.3    # ancho/alto de la caja: persona acostada es más ancha que alta
 ASPECTO_DE_PIE = 0.8
+TORSO_CORTO = 0.15     # torso visible / alto de caja: acostado con cabeza o pies hacia la cámara
 
 
 def punto_medio(kp, idx):
@@ -24,6 +25,8 @@ def postura(kp, box):
     aspecto = (x2 - x1) / max(y2 - y1, 1)
     h, c = punto_medio(kp, HOMBROS), punto_medio(kp, CADERAS)
     if h and c:
+        if math.dist(h, c) < TORSO_CORTO * (y2 - y1):
+            return 'suelo'  # ponytail: agacharse de frente a la cámara también lo cumple; lo frena exigir 2 s
         ang = math.degrees(math.atan2(abs(c[0] - h[0]), abs(c[1] - h[1]) + 1e-6))  # 0 = vertical
         if ang > ANG_SUELO and aspecto > 0.9:
             return 'suelo'

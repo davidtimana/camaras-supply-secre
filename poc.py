@@ -1,7 +1,7 @@
 """POC: cámara WiFi (RTSP) -> YOLO26 pose + tracking -> alertas de caída (La Secre) o gesto sospechoso (Supply).
 
-  uv run --env-file .env poc.py --modo caida
-  uv run --env-file .env poc.py --modo robo
+  uv run --env-file .env.sala poc.py --modo caida   # un .env.<camara> por cámara
+  uv run --env-file .env.sala poc.py --modo robo
   uv run poc.py --modo caida --fuente video.mp4      # o --fuente 0 para la webcam del Mac
 
 Cada alerta: línea JSON en stdout + foto en alertas/ + POST a ALERTA_WEBHOOK si está definida.
@@ -25,16 +25,16 @@ ALERTAS = Path(__file__).parent / 'alertas'
 ENFRIAMIENTO = 15.0  # s entre alertas del mismo tipo para la misma persona
 
 
-def alertar(tipo, tid, frame, ultimo):
+def alertar(tipo, tid, frame, ultimo, camara):
     ahora = time.time()
     if ahora - ultimo.get((tipo, tid), 0) < ENFRIAMIENTO:
         return
     ultimo[(tipo, tid)] = ahora
     ALERTAS.mkdir(exist_ok=True)
     hora = time.strftime('%Y%m%d-%H%M%S')
-    foto = ALERTAS / f'{hora}_{tipo}_{tid}.jpg'
+    foto = ALERTAS / f"{hora}_{camara.replace(' ', '-')}_{tipo}_{tid}.jpg"
     cv2.imwrite(str(foto), frame)
-    evento = {'tipo': tipo, 'persona': tid, 'hora': hora, 'foto': str(foto)}
+    evento = {'camara': camara, 'tipo': tipo, 'persona': tid, 'hora': hora, 'foto': str(foto)}
     print(json.dumps(evento, ensure_ascii=False), flush=True)
     if url := os.environ.get('ALERTA_WEBHOOK'):
         req = urllib.request.Request(url, json.dumps(evento).encode(), {'Content-Type': 'application/json'})
@@ -48,8 +48,9 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument('--modo', choices=['caida', 'robo'], required=True)
     ap.add_argument('--fuente', default=os.environ.get('CAMARA_URL', '0'))
-    ap.add_argument('--modelo', default=str(Path(__file__).parent / 'modelos/yolo26n-pose.pt'))
-    ap.add_argument('--conf', type=float, default=0.35)
+    ap.add_argument('--nombre', default=os.environ.get('CAMARA_NOMBRE', 'camara'))
+    ap.add_argument('--modelo', default=str(Path(__file__).parent / 'modelos/yolo26m-pose.pt'))
+    ap.add_argument('--conf', type=float, default=0.25)  # gente acostada sale con confianza baja
     ap.add_argument('--sin-ventana', action='store_true')
     a = ap.parse_args()
 
@@ -86,16 +87,16 @@ def main():
                         post = postura(kp, box)
                         etiqueta = post or '?'
                         for ev in caida(tid, t, post):
-                            alertar(ev, tid, frame, ultimo)
+                            alertar(ev, tid, frame, ultimo, a.nombre)
                     else:
                         g = gesto_ocultar(kp)
                         etiqueta = 'mano-cintura' if g else ''
                         if gesto(tid, t, g):
-                            alertar('gesto_sospechoso', tid, frame, ultimo)
+                            alertar('gesto_sospechoso', tid, frame, ultimo, a.nombre)
                     cv2.putText(frame, f'#{tid} {etiqueta}', (int(box[0]), int(box[3]) + 18),
                                 cv2.FONT_HERSHEY_SIMPLEX, 0.6, (0, 255, 255), 2)
             if not a.sin_ventana:
-                cv2.imshow(f'POC {a.modo} (q para salir)', frame)
+                cv2.imshow(f'{a.nombre} - {a.modo} (q para salir)', frame)
                 if cv2.waitKey(1) & 0xFF == ord('q'):
                     return
     except KeyboardInterrupt:
