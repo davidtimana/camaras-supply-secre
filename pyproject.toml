@@ -1,0 +1,10 @@
+[project]
+name = "camaras-poc"
+version = "0.1.0"
+description = "Add your description here"
+requires-python = ">=3.12"
+dependencies = [
+    "lap>=0.5.14",
+    "opencv-python>=5.1.0.95",
+    "ultralytics>=8.4.226",
+]
