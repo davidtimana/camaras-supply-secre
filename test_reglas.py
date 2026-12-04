@@ -36,6 +36,21 @@ assert r(1, 62.0, 'de_pie') == []            # se levanta: se rearma
 r = ReglaCaida(seg_suelo=2, seg_largo=10)
 assert r(2, 0.0, 'suelo') == [] and r(2, 3.0, 'suelo') == [] and r(2, 10.0, 'suelo') == ['en_suelo']
 
+# El tracker pierde a la persona al caer y le da otro número: el id nuevo hereda el 'de pie'
+r = ReglaCaida(ventana=3, seg_suelo=2, seg_largo=60)
+assert r(1, 0.0, 'de_pie', (100, 50, 160, 250)) == []
+assert r(5, 0.6, 'suelo', (60, 200, 260, 260)) == []     # id 1 ya no aparece
+assert r(5, 2.7, 'suelo', (60, 200, 260, 260)) == ['caida']
+# ...pero no si el que estaba de pie sigue a la vista (cuidador junto a alguien acostado)
+r = ReglaCaida(ventana=3, seg_suelo=2, seg_largo=60)
+for tt in (0.0, 0.5, 1.0, 2.0, 2.7):
+    assert r(1, tt, 'de_pie', (100, 50, 160, 250)) == []
+    assert r(5, tt + 0.6, 'suelo', (60, 200, 260, 260)) == []
+# ...ni si el id perdido estaba lejos
+r = ReglaCaida(ventana=3, seg_suelo=2, seg_largo=60)
+assert r(1, 0.0, 'de_pie', (500, 50, 560, 250)) == []
+assert r(5, 0.6, 'suelo', (60, 200, 260, 260)) == [] and r(5, 2.7, 'suelo', (60, 200, 260, 260)) == []
+
 print('ok')
 
 # ---------------------------------------------------------------- robos

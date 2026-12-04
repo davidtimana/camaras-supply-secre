@@ -60,17 +60,31 @@ class Sostenido:
 class ReglaCaida:
     """'caida': pasó de pie -> suelo en <= ventana s y sigue en el suelo seg_suelo s.
     'en_suelo': lleva seg_largo s acostado (también avisa si ya estaba acostado al arrancar).
+    Con box: si el tracker cambia el número durante la caída, el id nuevo hereda el 'de pie' de un id
+    que dejó de verse cerca (a menos de un alto de cuerpo) en la ventana.
     ponytail: una cama cuenta como suelo; para pacientes falta una zona 'cama' excluida."""
 
     def __init__(self, ventana=3.0, seg_suelo=2.0, seg_largo=60.0):
         self.ventana = ventana
         self.corta, self.larga = Sostenido(seg_suelo), Sostenido(seg_largo)
-        self.en_suelo, self.ultimo_de_pie = {}, {}
+        self.en_suelo, self.ultimo_de_pie, self.visto, self.caja_de_pie = {}, {}, {}, {}
 
-    def __call__(self, tid, t, post):
+    def _de_pie_perdido_cerca(self, tid, inicio, box):
+        cx, cy = (box[0] + box[2]) / 2, (box[1] + box[3]) / 2
+        for otro, (bx1, by1, bx2, by2) in self.caja_de_pie.items():
+            if (otro != tid and self.visto[otro] < inicio  # el otro desapareció antes de que este cayera
+                    and inicio - self.ultimo_de_pie[otro] <= self.ventana
+                    and math.dist((cx, cy), ((bx1 + bx2) / 2, (by1 + by2) / 2)) <= by2 - by1):
+                return True
+        return False
+
+    def __call__(self, tid, t, post, box=None):
+        self.visto[tid] = t
         if post == 'de_pie':
             self.ultimo_de_pie[tid] = t
             self.en_suelo[tid] = False
+            if box:
+                self.caja_de_pie[tid] = box
         elif post == 'suelo':
             self.en_suelo[tid] = True
         # post None (ambigua) no cambia el estado: no rompe la cuenta por un frame malo
@@ -78,7 +92,8 @@ class ReglaCaida:
         eventos = []
         if self.corta(tid, t, abajo):
             inicio = self.corta.desde[tid]
-            if inicio - self.ultimo_de_pie.get(tid, -1e9) <= self.ventana:
+            if (inicio - self.ultimo_de_pie.get(tid, -1e9) <= self.ventana
+                    or (box and self._de_pie_perdido_cerca(tid, inicio, box))):
                 eventos.append('caida')
         if self.larga(tid, t, abajo):
             eventos.append('en_suelo')

@@ -180,7 +180,7 @@ def main():
                     if a.modo == 'caida':
                         post = postura(kp, box)
                         etiqueta = post or '?'
-                        for ev in caida(tid, t, post):
+                        for ev in caida(tid, t, post, box):
                             alertar(ev, tid, frame, ultimo, a.nombre)
                     elif a.modo == 'robo':
                         if ocultamiento(tid, t, kp):
