@@ -12,6 +12,6 @@ wheels/
 # Secretos y salidas locales
 .env*
 alertas/
-modelos/*.pt
+modelos/
 bench/imagenes/
 bench/salidas/
