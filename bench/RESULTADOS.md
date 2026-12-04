@@ -43,3 +43,18 @@ Descartados: MediaPipe (en la calle solo detectó 1 de 4 personas, así que no s
 ## Qué falta para decidir en serio
 - Un set de 20–30 clips cortos actuados (caídas, sentarse, agacharse, acostarse en la cama) para medir aciertos y falsas alarmas, y no solo 3 fotos.
 - Que la decisión "¿está en el suelo?" deje de ser una regla a mano. Opciones: un clasificador pequeño sobre secuencias de keypoints, o confirmar cada alerta con un modelo de visión y lenguaje mirando la foto.
+
+# Robos: qué hay gratis (búsqueda 2026-12-04)
+
+- **[vigie](https://github.com/Polluxgnr/vigie)** (AGPL): el más serio, solo con esqueletos (no guarda imágenes). Fue evaluado con robos reales del dataset PoseLift. Con 0.6 falsas alarmas por hora atrapa el **2%** de los robos; en "modo revisión" (16 falsas/hora) atrapa el 35%. No publica modelos entrenados: hay que entrenarlo (unas 3 h en CPU con RetailS). Conclusión del propio autor: sirve para "marcar este clip para revisar", no como alarma autónoma. De ahí tomamos la idea de medir en unidades de torso y la señal "alcanzar y luego esconder".
+- **[RetailS / PoseLift](https://github.com/TeCSAR-UNCC/RetailS)** (UNC Charlotte): dataset de poses de una tienda real con 20M de frames normales y cientos de robos actuados y reales. Es la base para entrenar un clasificador propio.
+- **Modelos "shoplifting" de Roboflow Universe** (p. ej. [Stevens](https://universe.roboflow.com/stevens-institute-of-technology-xjltl/shoplifting-detection-oxvwp)): clasifican frames sueltos y reportan mAP 99%, lo que suele indicar frames del mismo video en entrenamiento y prueba. No los tomaría en serio sin probarlos con video propio.
+- **Cajeros**: [sweethearting-detection](https://github.com/MuhamedEminKrd/sweethearting-detection) (escaneo falso), [Naol-Monitoring](https://github.com/nawacod/Naol-Monitoring) (dinero al bolsillo en el POS, depende de Google Vertex AI) y un [dataset de 259 imágenes](https://universe.roboflow.com/ayaan-falfl/cash-counter-theft). No encontré nada abierto que cruce el cajón con las ventas del POS, que es justo lo que Supply puede hacer.
+
+Lo que implementa `poc.py` con esto:
+
+| Modo / alerta | Cómo decide | Por qué así |
+|---|---|---|
+| `caja` → `caja_sin_venta` | Mano en la zona del cajón ≥ 0.3 s sin venta en los últimos 30 s (`POST /venta` o tecla `v`) | Cruza la cámara con el POS: casi sin falsas alarmas y muy difícil de imitar sin los datos de ventas |
+| `robo` + `--zona` → `producto_retirado` | YOLOE cuenta los objetos de la zona con la zona libre, antes y después de que alguien meta la mano | Robusto a que la persona tape el estante; la foto muestra a quien metió la mano |
+| `robo` → `ocultamiento` | La mano se estiró (agarró algo) y en ≤ 3 s quedó en el bolsillo, la pretina o pegada al torso ≥ 0.5 s, en unidades de torso | Reemplaza la regla "mano en la cintura", que marcaba a cualquiera con los brazos cruzados. Como dice vigie: es para revisar, no para acusar |
